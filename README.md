@@ -7,8 +7,6 @@ Real-world properties are tokenized as NFTs containing verified details and avai
 
 Funds are securely held on-chain and released after check-out, while NFT transfers and fractional ownership enable secondary sales and real estate investment opportunities.
 
-![](screenshot/main.png)
-
 
 ---
 
