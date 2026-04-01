@@ -25,6 +25,7 @@ Funds are securely held on-chain and released after check-out, while NFT transfe
 
 ### ✅ **Step 2: Download the Project**
 
+👉 https://bitbucket.org/welcome-nest/welcome-nest/downloads
 
    **Screenshot for reference:**  
 ![Project download](screenshot/project-download.png)
