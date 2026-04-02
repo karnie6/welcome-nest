@@ -4,7 +4,6 @@ import { getGlobalState, setGlobalState } from './store'
 import { ethers } from 'ethers'
 import { logOutWithCometChat } from './services/Chat'
 
-const { ethereum } = window
 const contractAddress = address.address
 const contractAbi = abi.abi
 let tx
@@ -12,7 +11,16 @@ let tx
 const toWei = (num) => ethers.utils.parseEther(num.toString())
 const fromWei = (num) => ethers.utils.formatEther(num)
 
+// Read-only contract (no wallet needed) - used for loading public data
+const getReadOnlyContract = () => {
+  const provider = new ethers.providers.JsonRpcProvider('http://127.0.0.1:8545')
+  return new ethers.Contract(contractAddress, contractAbi, provider)
+}
+
+// Signer contract (wallet required) - used for transactions
 const getEtheriumContract = async () => {
+  const ethereum = window.ethereum
+  if (!ethereum) throw new Error('MetaMask not installed')
   const provider = new ethers.providers.Web3Provider(ethereum)
   const signer = provider.getSigner()
   const contract = new ethers.Contract(contractAddress, contractAbi, signer)
@@ -21,13 +29,19 @@ const getEtheriumContract = async () => {
 
 const isWallectConnected = async () => {
   try {
-    if (!ethereum) return alert('Please install Metamask')
+    const ethereum = window.ethereum
+    if (!ethereum) {
+      console.log('MetaMask not installed - skipping wallet check')
+      setGlobalState('connectedAccount', '')
+      return
+    }
+
     const accounts = await ethereum.request({ method: 'eth_accounts' })
 
-    window.ethereum.on('chainChanged', (chainId) => window.location.reload())
+    ethereum.on('chainChanged', () => window.location.reload())
 
-    window.ethereum.on('accountsChanged', async () => {
-      setGlobalState('connectedAccount', accounts[0])
+    ethereum.on('accountsChanged', async () => {
+      setGlobalState('connectedAccount', accounts[0] || '')
       await isWallectConnected()
       await logOutWithCometChat()
       setGlobalState('currentUser', null)
@@ -46,7 +60,8 @@ const isWallectConnected = async () => {
 
 const connectWallet = async () => {
   try {
-    if (!ethereum) return alert('Please install Metamask')
+    const ethereum = window.ethereum
+    if (!ethereum) return alert('Please install MetaMask to connect a wallet')
     const accounts = await ethereum.request({ method: 'eth_requestAccounts' })
     setGlobalState('connectedAccount', accounts[0])
   } catch (error) {
@@ -125,19 +140,20 @@ const deleteAppartment = async (id) => {
 
 const loadAppartments = async () => {
   try {
-    const contract = await getEtheriumContract()
+    const contract = getReadOnlyContract()
     const appartments = await contract.getApartments()
     const securityFee = await contract.securityFee()
     setGlobalState('appartments', structureAppartments(appartments))
     setGlobalState('securityFee', fromWei(securityFee))
   } catch (err) {
-    reportError(err)
+    console.log('Could not load apartments (is local blockchain running?):', err.message)
+    setGlobalState('appartments', [])
   }
 }
 
 const loadAppartment = async (id) => {
   try {
-    const contract = await getEtheriumContract()
+    const contract = getReadOnlyContract()
     const appartment = await contract.getApartment(id)
     const booked = await contract.tenantBooked(id)
     setGlobalState('appartment', structureAppartments([appartment])[0])
@@ -259,7 +275,7 @@ const getBooking = async ({ id, bookingId }) => {
 
 const addReview = async (id, reviewText) => {
   try {
-    if (!ethereum) return alert('Please install Metamask')
+    if (!window.ethereum) return alert('Please install Metamask')
     const contract = await getEtheriumContract()
     tx = await contract.addReview(id, reviewText)
     await tx.wait()
